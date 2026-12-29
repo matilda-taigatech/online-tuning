@@ -104,7 +104,7 @@ int main(int argc, char** argv) {
                 std::tie(logEnded, rotationError) = logTurner.turn_log_one_frame(kP, kI, kD);
 
                 if (current_error * rotationError < 0) {
-                    if (!has_crossed) num_crossings += 1;
+                    if (has_crossed) num_crossings += 1;
                     has_crossed = true;
                 }
 
