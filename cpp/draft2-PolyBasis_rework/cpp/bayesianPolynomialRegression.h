@@ -6,8 +6,9 @@
 //  * Monomial exponents are computed once (PolyBasis) instead of re-running the
 //    get_poly_terms recursion for every evaluation. The order of the terms is
 //    identical to get_poly_terms, so coefficient indices mean the same thing.
-//  * posteriors() solves the linear system with an LDLT factorisation instead
-//    of forming the explicit inverse.
+//  * update_posterior() solves the linear system with an LDLT factorisation
+//    instead of forming the explicit inverse.
+//  * The design matrix is built once per batch and shared by the surrogates.
 //  * MasterSurrogate::polynomial evaluates the polynomial terms once and dots
 //    them with the cached weighted sum of the surrogates' coefficients.
 //  * acquisition_function uses NLopt's L-BFGS with an analytic gradient.
@@ -52,31 +53,18 @@ private:
     std::vector<std::vector<DerivativeTerm>> derivatives_;  // one list per variable
 };
 
-Eigen::MatrixXd get_design_matrix(const Eigen::Ref<const Eigen::MatrixXd>& data, int max_deg);
-
-// Returns (posterior_mu, posterior_lambda).
-std::pair<Eigen::VectorXd, Eigen::MatrixXd> posteriors(const Eigen::MatrixXd& design_matrix,
-                                                       const Eigen::MatrixXd& prior_lambda,
-                                                       const Eigen::VectorXd& prior_mu,
-                                                       const Eigen::Ref<const Eigen::VectorXd>& y);
-
-// Returns (mu, lamda).
-std::pair<Eigen::VectorXd, Eigen::MatrixXd> blr(const Eigen::MatrixXd& x, const Eigen::VectorXd& y,
-                                                Eigen::MatrixXd lamda, Eigen::VectorXd mu, int max_deg,
-                                                int batch_size = 0);
-
 // Posterior over the coefficients of one polynomial, and its weight in the
 // MasterSurrogate, which evaluates it.
 class SurrogateModel {
 public:
-    SurrogateModel(const Eigen::VectorXd& beta_mu, const Eigen::MatrixXd& beta_lamda, double weight, int deg);
+    SurrogateModel(const Eigen::VectorXd& beta_mu, const Eigen::MatrixXd& beta_lamda, double weight);
 
-    void update_posterior(const Eigen::MatrixXd& x, const Eigen::VectorXd& y);
+    // design_matrix has one row per data point: all polynomial terms of that point.
+    void update_posterior(const Eigen::MatrixXd& design_matrix, const Eigen::VectorXd& y);
 
     Eigen::VectorXd beta_mu;
     Eigen::MatrixXd beta_lamda;
     double weight;
-    int deg;
 };
 
 class MasterSurrogate {

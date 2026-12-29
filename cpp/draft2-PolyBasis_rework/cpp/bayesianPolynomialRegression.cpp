@@ -98,45 +98,15 @@ VectorXd PolyBasis::gradient(const VectorXd& z, const VectorXd& beta) const {
 // Bayesian linear regression
 // ---------------------------------------------------------------------------
 
-MatrixXd get_design_matrix(const Eigen::Ref<const MatrixXd>& data, int max_deg) {
-    const PolyBasis basis(static_cast<int>(data.cols()), max_deg);
-    MatrixXd X(data.rows(), basis.size());
-    for (Eigen::Index i = 0; i < data.rows(); ++i) X.row(i) = basis.terms(data.row(i).transpose()).transpose();
-    return X;
-}
+SurrogateModel::SurrogateModel(const VectorXd& beta_mu, const MatrixXd& beta_lamda, double weight)
+    : beta_mu(beta_mu), beta_lamda(beta_lamda), weight(weight) {}
 
-std::pair<VectorXd, MatrixXd> posteriors(const MatrixXd& design_matrix, const MatrixXd& prior_lambda,
-                                         const VectorXd& prior_mu, const Eigen::Ref<const VectorXd>& y) {
-    MatrixXd posterior_lambda = design_matrix.transpose() * design_matrix + prior_lambda;
-    // posterior_lambda is symmetric positive definite: solve instead of inverting.
-    VectorXd posterior_mu =
-        posterior_lambda.ldlt().solve(design_matrix.transpose() * y + prior_lambda * prior_mu);
-    return {posterior_mu, posterior_lambda};
-}
-
-std::pair<VectorXd, MatrixXd> blr(const MatrixXd& x, const VectorXd& y, MatrixXd lamda, VectorXd mu, int max_deg,
-                                  int batch_size) {
-    const int num_data_points = static_cast<int>(y.size());
-
-    if (batch_size == 0) batch_size = num_data_points;
-
-    for (int i = 0; i < num_data_points / batch_size; ++i) {
-        const MatrixXd X = get_design_matrix(x.middleRows(i * batch_size, batch_size), max_deg);
-        std::tie(mu, lamda) = posteriors(X, lamda, mu, y.segment(i * batch_size, batch_size));
-    }
-
-    return {mu, lamda};
-}
-
-// ---------------------------------------------------------------------------
-// SurrogateModel
-// ---------------------------------------------------------------------------
-
-SurrogateModel::SurrogateModel(const VectorXd& beta_mu, const MatrixXd& beta_lamda, double weight, int deg)
-    : beta_mu(beta_mu), beta_lamda(beta_lamda), weight(weight), deg(deg) {}
-
-void SurrogateModel::update_posterior(const MatrixXd& x, const VectorXd& y) {
-    std::tie(beta_mu, beta_lamda) = blr(x, y, beta_lamda, beta_mu, deg);
+void SurrogateModel::update_posterior(const MatrixXd& design_matrix, const VectorXd& y) {
+    const MatrixXd posterior_lamda = design_matrix.transpose() * design_matrix + beta_lamda;
+    const VectorXd rhs = design_matrix.transpose() * y + beta_lamda * beta_mu;
+    // posterior_lamda is symmetric positive definite: solve instead of inverting.
+    beta_mu = posterior_lamda.ldlt().solve(rhs);
+    beta_lamda = posterior_lamda;
 }
 
 // ---------------------------------------------------------------------------
@@ -156,7 +126,7 @@ void MasterSurrogate::add_surrogate(const VectorXd& beta_mu, const MatrixXd& bet
     if (beta_mu.size() != num_param || beta_lamda.rows() != num_param || beta_lamda.cols() != num_param)
         throw std::invalid_argument("add_surrogate: prior size does not match number of polynomial terms");
 
-    surrogates_.emplace_back(beta_mu, beta_lamda, weight, deg);
+    surrogates_.emplace_back(beta_mu, beta_lamda, weight);
     update_weighted_beta();
 }
 
@@ -164,7 +134,10 @@ void MasterSurrogate::update_posteriors(const MatrixXd& x, const std::vector<Vec
     if (surrogates_.size() != y_list.size())
         std::cerr << "WARNING: Length of surrogate list does not match length of y values\n";
 
-    for (size_t i = 0; i < surrogates_.size(); ++i) surrogates_[i].update_posterior(x, y_list[i]);
+    MatrixXd design_matrix(x.rows(), basis_.size());
+    for (Eigen::Index i = 0; i < x.rows(); ++i) design_matrix.row(i) = basis_.terms(x.row(i).transpose()).transpose();
+
+    for (size_t i = 0; i < surrogates_.size(); ++i) surrogates_[i].update_posterior(design_matrix, y_list[i]);
     update_weighted_beta();
 }
 
