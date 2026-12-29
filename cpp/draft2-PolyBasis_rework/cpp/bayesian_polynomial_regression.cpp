@@ -5,7 +5,6 @@
 #include <nlopt.hpp>
 
 #include <algorithm>
-#include <cmath>
 #include <cassert>
 #include <iostream>
 #include <stdexcept>
