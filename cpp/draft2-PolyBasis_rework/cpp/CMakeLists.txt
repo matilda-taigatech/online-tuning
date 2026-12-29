@@ -14,8 +14,8 @@ pkg_check_modules(NLOPT REQUIRED IMPORTED_TARGET nlopt)
 
 add_executable(main
   main.cpp
-  bayesianPolynomialRegression.cpp
-  logSimulator.cpp
+  bayesian_polynomial_regression.cpp
+  log_simulator.cpp
   random.cpp
 )
 target_link_libraries(main PRIVATE Eigen3::Eigen PkgConfig::NLOPT)

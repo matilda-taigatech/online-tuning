@@ -3,8 +3,8 @@
 // Usage: ./main [seed]
 // Writes losses.csv and s_curves.csv to the current directory; plot them with plot.py.
 
-#include "bayesianPolynomialRegression.h"
-#include "logSimulator.h"
+#include "bayesian_polynomial_regression.h"
+#include "log_simulator.h"
 #include "random.h"
 
 #include <Eigen/Dense>
@@ -39,9 +39,9 @@ int main(int argc, char** argv) {
     constexpr int max_deg = 2;
 
     // parameter ranges
-    const Range kP_range = {0.5, 7.0};
-    const Range kI_range = {0, 0.3};   // (0,0.4) # (0, 0.2)
-    const Range kD_range = {0, 0.55};  // (0,1.6) # (0, 0.8)
+    const Range k_p_range = {0.5, 7.0};
+    const Range k_i_range = {0, 0.3};   // (0,0.4) # (0, 0.2)
+    const Range k_d_range = {0, 0.55};  // (0,1.6) # (0, 0.8)
 
     const Range diameter_range = {0.2, 0.5};        // (0.2, 0.5)
     const Range length_range = {4, 5.5};            // (3, 6)
@@ -69,11 +69,11 @@ int main(int argc, char** argv) {
     master_surrogate.add_surrogate(VectorXd::Zero(num_param), 0.1 * MatrixXd::Identity(num_param, num_param), 1);
     master_surrogate.add_surrogate(VectorXd::Zero(num_param), 0.1 * MatrixXd::Identity(num_param, num_param), 0);
 
-    LogTurner logTurner(diameter_range, length_range, conveyor_speed_range, target_angle_range, dt, 5, 0.06);
+    LogTurner log_turner(diameter_range, length_range, conveyor_speed_range, target_angle_range, dt, 5, 0.06);
 
-    auto current_context = [&logTurner]() {
+    auto current_context = [&log_turner]() {
         VectorXd context(4);
-        context << logTurner.log.diameter, logTurner.log.length, logTurner.conveyor_speed, logTurner.target_angle;
+        context << log_turner.log.diameter, log_turner.log.length, log_turner.conveyor_speed, log_turner.target_angle;
         return context;
     };
 
@@ -91,41 +91,41 @@ int main(int argc, char** argv) {
         VectorXd y3 = VectorXd::Zero(batch_size);
 
         for (int log = 0; log < batch_size; ++log) {
-            logTurner.generate_log();
-            auto [kP, kI, kD] = acquisition_function(master_surrogate, current_context(), kP_range, kI_range, kD_range);
+            log_turner.generate_log();
+            auto [k_p, k_i, k_d] = acquisition_function(master_surrogate, current_context(), k_p_range, k_i_range, k_d_range);
 
             double integral = 0;
             int num_crossings = 0;
             bool has_crossed = false;
-            bool logEnded = false;
-            double rotationError = 0;
-            double current_error = logTurner.log.getRotationError(logTurner.target_angle);
-            while (!logEnded) {
-                std::tie(logEnded, rotationError) = logTurner.turn_log_one_frame(kP, kI, kD);
+            bool log_ended = false;
+            double rotation_error = 0;
+            double current_error = log_turner.log.get_rotation_error(log_turner.target_angle);
+            while (!log_ended) {
+                std::tie(log_ended, rotation_error) = log_turner.turn_log_one_frame(k_p, k_i, k_d);
 
-                if (current_error * rotationError < 0) {
+                if (current_error * rotation_error < 0) {
                     if (has_crossed) num_crossings += 1;
                     has_crossed = true;
                 }
 
-                if (has_crossed) integral += std::abs(rotationError) * dt;
+                if (has_crossed) integral += std::abs(rotation_error) * dt;
 
-                current_error = rotationError;
+                current_error = rotation_error;
             }
 
-            rotation_errors.push_back(rotationError);
+            rotation_errors.push_back(rotation_error);
             integrals.push_back(integral);
             crossings.push_back(num_crossings);
 
-            x(log, 0) = kP;
-            x(log, 1) = kI;
-            x(log, 2) = kD;
-            x(log, 3) = logTurner.log.diameter;
-            x(log, 4) = logTurner.log.length;
-            x(log, 5) = logTurner.conveyor_speed;
-            x(log, 6) = logTurner.target_angle;
+            x(log, 0) = k_p;
+            x(log, 1) = k_i;
+            x(log, 2) = k_d;
+            x(log, 3) = log_turner.log.diameter;
+            x(log, 4) = log_turner.log.length;
+            x(log, 5) = log_turner.conveyor_speed;
+            x(log, 6) = log_turner.target_angle;
 
-            y1(log) = std::abs(rotationError);
+            y1(log) = std::abs(rotation_error);
             y2(log) = std::abs(integral);
             y3(log) = num_crossings;
         }
@@ -170,22 +170,22 @@ int main(int argc, char** argv) {
         std::cout << "Log " << i << "\n";
         std::vector<double> angles;
 
-        logTurner.generate_log();
-        auto [kP, kI, kD] = acquisition_function(master_surrogate, current_context(), kP_range, kI_range, kD_range);
-        bool logEnded = false;
-        double rotationError = 0;
-        while (!logEnded) {
-            std::tie(logEnded, rotationError) = logTurner.turn_log_one_frame(kP, kI, kD);
-            angles.push_back(rotationError);
+        log_turner.generate_log();
+        auto [k_p, k_i, k_d] = acquisition_function(master_surrogate, current_context(), k_p_range, k_i_range, k_d_range);
+        bool log_ended = false;
+        double rotation_error = 0;
+        while (!log_ended) {
+            std::tie(log_ended, rotation_error) = log_turner.turn_log_one_frame(k_p, k_i, k_d);
+            angles.push_back(rotation_error);
         }
 
         for (size_t frame = 0; frame < angles.size(); ++frame)
             s_curves << i << "," << frame << "," << angles[frame] << "\n";
 
         std::cout << "rotation error: " << angles.back() << "\n";
-        std::cout << "parameter choice:  " << kP << " " << kI << " " << kD << "\n";
-        std::cout << "context:  diameter= " << logTurner.log.diameter << " length= " << logTurner.log.length
-                  << " conveyor speed= " << logTurner.conveyor_speed << " target angle= " << logTurner.target_angle
+        std::cout << "parameter choice:  " << k_p << " " << k_i << " " << k_d << "\n";
+        std::cout << "context:  diameter= " << log_turner.log.diameter << " length= " << log_turner.log.length
+                  << " conveyor speed= " << log_turner.conveyor_speed << " target angle= " << log_turner.target_angle
                   << "\n\n";
     }
 

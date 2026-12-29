@@ -1,4 +1,4 @@
-#include "bayesianPolynomialRegression.h"
+#include "bayesian_polynomial_regression.h"
 
 #include "random.h"
 
@@ -170,20 +170,20 @@ static double acquisition_objective(unsigned /*n*/, const double* x, double* gra
 }
 
 std::array<double, 3> acquisition_function(MasterSurrogate& master_surrogate, const VectorXd& context_parameters,
-                                           Range kP_range, Range kI_range, Range kD_range) {
+                                           Range k_p_range, Range k_i_range, Range k_d_range) {
     master_surrogate.set_context(context_parameters);
 
     // scipy.optimize.minimize with bounds -> L-BFGS-B. NLopt's L-BFGS also
     // handles box bounds, and here gets the exact gradient.
     nlopt::opt optimizer(nlopt::LD_LBFGS, 3);
-    optimizer.set_lower_bounds({kP_range.first, kI_range.first, kD_range.first});
-    optimizer.set_upper_bounds({kP_range.second, kI_range.second, kD_range.second});
+    optimizer.set_lower_bounds({k_p_range.first, k_i_range.first, k_d_range.first});
+    optimizer.set_upper_bounds({k_p_range.second, k_i_range.second, k_d_range.second});
     optimizer.set_min_objective(acquisition_objective, &master_surrogate);
     optimizer.set_ftol_rel(2.220446049250313e-09);  // scipy L-BFGS-B default ftol
     optimizer.set_maxeval(15000);                   // scipy L-BFGS-B default maxfun
 
-    std::vector<double> x = {0.5 * (kP_range.first + kP_range.second), 0.5 * (kI_range.first + kI_range.second),
-                             0.5 * (kD_range.first + kD_range.second)};
+    std::vector<double> x = {0.5 * (k_p_range.first + k_p_range.second), 0.5 * (k_i_range.first + k_i_range.second),
+                             0.5 * (k_d_range.first + k_d_range.second)};
     double min_value = 0.0;
     try {
         optimizer.optimize(x, min_value);
@@ -194,7 +194,7 @@ std::array<double, 3> acquisition_function(MasterSurrogate& master_surrogate, co
         // cannot improve an already converged point at a bound. Check scipy's
         // L-BFGS-B convergence criterion (projected gradient <= pgtol = 1e-5) and
         // only warn if the point is really not a constrained minimum.
-        const std::array<Range, 3> bounds = {kP_range, kI_range, kD_range};
+        const std::array<Range, 3> bounds = {k_p_range, k_i_range, k_d_range};
         double grad[3];
         master_surrogate.polynomial(x.data(), grad);
         double projected_grad = 0.0;
@@ -207,9 +207,9 @@ std::array<double, 3> acquisition_function(MasterSurrogate& master_surrogate, co
                       << "), using best point found (projected gradient " << projected_grad << ")\n";
     }
 
-    double kP = x[0] + rng::normal(0, 0.01);
-    double kI = x[1] + rng::normal(0, 0.01);
-    double kD = x[2] + rng::normal(0, 0.001);
+    double k_p = x[0] + rng::normal(0, 0.01);
+    double k_i = x[1] + rng::normal(0, 0.01);
+    double k_d = x[2] + rng::normal(0, 0.001);
 
-    return {kP, kI, kD};
+    return {k_p, k_i, k_d};
 }

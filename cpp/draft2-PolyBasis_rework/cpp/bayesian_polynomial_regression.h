@@ -95,8 +95,8 @@ private:
     Eigen::VectorXd weighted_beta_;
 };
 
-// Minimises the master surrogate over (kP, kI, kD) within the given ranges for
+// Minimises the master surrogate over (k_p, k_i, k_d) within the given ranges for
 // the given context, then adds a little Gaussian exploration noise.
 std::array<double, 3> acquisition_function(MasterSurrogate& master_surrogate,
-                                           const Eigen::VectorXd& context_parameters, Range kP_range,
-                                           Range kI_range, Range kD_range);
+                                           const Eigen::VectorXd& context_parameters, Range k_p_range,
+                                           Range k_i_range, Range k_d_range);

@@ -12,13 +12,13 @@ public:
     Log(Range diameter_range, Range length_range);
 
     // Returns true once the log has travelled its full length.
-    bool turn(double logTurnerAngularVelocity, double dt, double conveyorSpeed);
-    double getRotationError(double goalAngle) const;
+    bool turn(double log_turner_angular_velocity, double dt, double conveyor_speed);
+    double get_rotation_error(double goal_angle) const;
 
     double diameter;
     double length;
     double angle;
-    double traveledDistance;
+    double traveled_distance;
 };
 
 class LogTurner {
@@ -27,14 +27,14 @@ public:
               int dead_time_frames = 0, double per_frame_jitter_stddev = 0.0);
 
     void generate_log();
-    // Returns (logEnded, rotationError).
-    std::pair<bool, double> turn_log_one_frame(double kP, double kI, double kD);
+    // Returns (log_ended, rotation_error).
+    std::pair<bool, double> turn_log_one_frame(double k_p, double k_i, double k_d);
 
     // Constants fitted to the recorded data in data/ (gains in the same units: python/extractLogData.py)
-    double K;            // deg*m/s per signal unit: log angular velocity = K*signal/diameter
-    double maxSignal;    // controller output is clamped to +/-100
-    double maxSignalRate;  // signal units/s, rate limit of the roller speed (3.5 units per frame)
-    double maxAcc;       // deg*m/s^2, divided by log diameter -> deg/s^2 (~440 at d=0.34)
+    double gain;             // deg*m/s per signal unit: log angular velocity = gain*signal/diameter
+    double max_signal;       // controller output is clamped to +/-100
+    double max_signal_rate;  // signal units/s, rate limit of the roller speed (3.5 units per frame)
+    double max_acc;          // deg*m/s^2, divided by log diameter -> deg/s^2 (~440 at d=0.34)
 
     // Number of frames between the controller computing a signal and the rollers acting on it
     // (~5-6 frames on the real machine, excluding camera latency)
@@ -51,9 +51,9 @@ public:
 
     double target_angle = 0.0;
     double conveyor_speed = 0.0;
-    double P = 0.0;
-    double I = 0.0;
-    double D = 0.0;
-    double angularVelocity = 0.0;
+    double p_error = 0.0;
+    double i_error = 0.0;
+    double d_error = 0.0;
+    double angular_velocity = 0.0;
     std::deque<double> signal_buffer;
 };
