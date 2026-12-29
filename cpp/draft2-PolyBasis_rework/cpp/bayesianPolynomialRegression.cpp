@@ -140,8 +140,7 @@ SurrogateModel::SurrogateModel(const VectorXd& beta_mu, const MatrixXd& beta_lam
       context_dim(context_dim),
       deg(deg),
       context(VectorXd::Zero(context_dim)),
-      basis_(dim, deg),
-      z_(dim) {
+      basis_(dim, deg) {
     num_param = basis_.size();
     if (beta_mu.size() != num_param || beta_lamda.rows() != num_param || beta_lamda.cols() != num_param)
         throw std::invalid_argument("SurrogateModel: prior size does not match number of polynomial terms");
@@ -160,10 +159,11 @@ double SurrogateModel::polynomial(const VectorXd& x) const {
 
 double SurrogateModel::polynomial(const double* x, double* grad) const {
     const int n_free = dim - context_dim;
-    std::copy(x, x + n_free, z_.data());
-    z_.tail(context_dim) = context;
-    if (grad) Eigen::Map<VectorXd>(grad, n_free) = basis_.gradient(z_, beta_mu).head(n_free);
-    return basis_.value(z_, beta_mu);
+    VectorXd z(dim);
+    std::copy(x, x + n_free, z.data());
+    z.tail(context_dim) = context;
+    if (grad) Eigen::Map<VectorXd>(grad, n_free) = basis_.gradient(z, beta_mu).head(n_free);
+    return basis_.value(z, beta_mu);
 }
 
 // ---------------------------------------------------------------------------
@@ -176,8 +176,7 @@ MasterSurrogate::MasterSurrogate(int dim, int context_dim, int deg)
       deg(deg),
       basis_(dim, deg),
       context_(VectorXd::Zero(context_dim)),
-      weighted_beta_(VectorXd::Zero(basis_.size())),
-      z_(dim) {}
+      weighted_beta_(VectorXd::Zero(basis_.size())) {}
 
 void MasterSurrogate::set_surrogates(const std::vector<SurrogateModel>& surrogates) {
     surrogates_ = surrogates;
@@ -228,10 +227,11 @@ double MasterSurrogate::polynomial(const VectorXd& x) const {
 // the polynomial terms instead of one per surrogate.
 double MasterSurrogate::polynomial(const double* x, double* grad) const {
     const int n_free = dim - context_dim;
-    std::copy(x, x + n_free, z_.data());
-    z_.tail(context_dim) = context_;
-    if (grad) Eigen::Map<VectorXd>(grad, n_free) = basis_.gradient(z_, weighted_beta_).head(n_free);
-    return basis_.value(z_, weighted_beta_);
+    VectorXd z(dim);
+    std::copy(x, x + n_free, z.data());
+    z.tail(context_dim) = context_;
+    if (grad) Eigen::Map<VectorXd>(grad, n_free) = basis_.gradient(z, weighted_beta_).head(n_free);
+    return basis_.value(z, weighted_beta_);
 }
 
 // ---------------------------------------------------------------------------

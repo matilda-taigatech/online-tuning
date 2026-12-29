@@ -88,7 +88,6 @@ public:
 
 private:
     PolyBasis basis_;
-    mutable Eigen::VectorXd z_;  // scratch: [x, context]
 };
 
 class MasterSurrogate {
@@ -122,7 +121,6 @@ private:
     PolyBasis basis_;
     Eigen::VectorXd context_;
     Eigen::VectorXd weighted_beta_;
-    mutable Eigen::VectorXd z_;  // scratch: [x, context]
 };
 
 // Minimises the master surrogate over (kP, kI, kD) within the given ranges for
