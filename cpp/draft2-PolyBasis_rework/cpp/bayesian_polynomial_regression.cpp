@@ -190,8 +190,9 @@ std::array<double, 3> acquisition_function(MasterSurrogate& master_surrogate, co
     optimizer.set_lower_bounds({k_p_range.first, k_i_range.first, k_d_range.first});
     optimizer.set_upper_bounds({k_p_range.second, k_i_range.second, k_d_range.second});
     optimizer.set_min_objective(acquisition_objective, &master_surrogate);
-    optimizer.set_ftol_rel(2.220446049250313e-09);  // scipy L-BFGS-B default ftol
-    optimizer.set_maxeval(15000);                   // scipy L-BFGS-B default maxfun
+    //optimizer.set_ftol_rel(2.220446049250313e-09);  // scipy L-BFGS-B default ftol
+    optimizer.set_ftol_rel(0.0001);
+    optimizer.set_maxeval(1500);                   // scipy L-BFGS-B default maxfun
 
     std::vector<double> x = {0.5 * (k_p_range.first + k_p_range.second), 0.5 * (k_i_range.first + k_i_range.second),
                              0.5 * (k_d_range.first + k_d_range.second)};
@@ -223,7 +224,7 @@ std::array<double, 3> acquisition_function(MasterSurrogate& master_surrogate, co
 
     double k_p = x[0] + rng::normal(0, 0.01);
     double k_i = x[1] + rng::normal(0, 0.01);
-    double k_d = x[2] + rng::normal(0, 0.001);
+    double k_d = x[2] + rng::normal(0, 0.01);
 
     return {k_p, k_i, k_d};
 }
