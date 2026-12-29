@@ -40,13 +40,13 @@ int main(int argc, char** argv) {
 
     // parameter ranges
     const Range k_p_range = {0.5, 7.0};
-    const Range k_i_range = {0, 0.3};   // (0,0.4) # (0, 0.2)
-    const Range k_d_range = {0, 0.55};  // (0,1.6) # (0, 0.8)
+    const Range k_i_range = {0, 0.3};   
+    const Range k_d_range = {0, 0.3};  // {0, 0.55}
 
-    const Range diameter_range = {0.2, 0.5};        // (0.2, 0.5)
-    const Range length_range = {4, 5.5};            // (3, 6)
-    const Range conveyor_speed_range = {0.5, 1.5};  // (1, 2) # m/s
-    const Range target_angle_range = {0, 180};      // (0, 180)
+    const Range diameter_range = {0.2, 0.5};        
+    const Range length_range = {4, 5.5};            
+    const Range conveyor_speed_range = {0.5, 1.5};  // m/s
+    const Range target_angle_range = {0, 180};      
 
     // dimension of parameters
     constexpr int dim = 7;
@@ -66,8 +66,8 @@ int main(int argc, char** argv) {
 
     MasterSurrogate master_surrogate(dim, context_dim, max_deg);
     master_surrogate.add_surrogate(prior_mu, prior_lamda, 1);
-    master_surrogate.add_surrogate(VectorXd::Zero(num_param), 0.1 * MatrixXd::Identity(num_param, num_param), 1);
-    master_surrogate.add_surrogate(VectorXd::Zero(num_param), 0.1 * MatrixXd::Identity(num_param, num_param), 0);
+    master_surrogate.add_surrogate(VectorXd::Zero(num_param), 0.1 * MatrixXd::Identity(num_param, num_param), 1.2);
+    // master_surrogate.add_surrogate(VectorXd::Zero(num_param), 0.1 * MatrixXd::Identity(num_param, num_param), 0);
 
     LogTurner log_turner(diameter_range, length_range, conveyor_speed_range, target_angle_range, dt, 5, 0.06);
 
@@ -88,7 +88,7 @@ int main(int argc, char** argv) {
         MatrixXd x = MatrixXd::Zero(batch_size, dim);
         VectorXd y1 = VectorXd::Zero(batch_size);
         VectorXd y2 = VectorXd::Zero(batch_size);
-        VectorXd y3 = VectorXd::Zero(batch_size);
+        // VectorXd y3 = VectorXd::Zero(batch_size);
 
         for (int log = 0; log < batch_size; ++log) {
             log_turner.generate_log();
@@ -131,12 +131,13 @@ int main(int argc, char** argv) {
 
             y1(log) = std::abs(rotation_error);
             y2(log) = std::abs(integral);
-            y3(log) = num_crossings;
+            // y3(log) = num_crossings*num_crossings;
         }
 
         if (batch < num_batches - 1) {
             std::cout << "Updating for batch  " << batch << "\n";
-            master_surrogate.update_posteriors(x, {y1, y2, y3});
+            // master_surrogate.update_posteriors(x, {y1, y2, y3});
+            master_surrogate.update_posteriors(x, {y1, y2});
         }
     }
 
