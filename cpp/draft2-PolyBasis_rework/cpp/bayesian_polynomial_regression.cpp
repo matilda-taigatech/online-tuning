@@ -21,10 +21,11 @@ static void poly_exponents_rec(int pos, int dim, int max_deg, std::vector<int>& 
                                std::vector<std::vector<int>>& out) {
     for (int deg = 0; deg <= max_deg; ++deg) {
         prefix[pos] = deg;
-        if (pos == dim - 1)
+        if (pos == dim - 1) {
             out.push_back(prefix);
-        else
+        } else {
             poly_exponents_rec(pos + 1, dim, max_deg - deg, prefix, out);
+        }
     }
     prefix[pos] = 0;
 }
@@ -123,21 +124,27 @@ MasterSurrogate::MasterSurrogate(int dim, int context_dim, int deg)
 
 void MasterSurrogate::add_surrogate(const VectorXd& beta_mu, const MatrixXd& beta_lamda, double weight) {
     const int num_param = basis_.size();
-    if (beta_mu.size() != num_param || beta_lamda.rows() != num_param || beta_lamda.cols() != num_param)
+    if (beta_mu.size() != num_param || beta_lamda.rows() != num_param || beta_lamda.cols() != num_param) {
         throw std::invalid_argument("add_surrogate: prior size does not match number of polynomial terms");
+    }
 
     surrogates_.emplace_back(beta_mu, beta_lamda, weight);
     update_weighted_beta();
 }
 
 void MasterSurrogate::update_posteriors(const MatrixXd& x, const std::vector<VectorXd>& y_list) {
-    if (surrogates_.size() != y_list.size())
+    if (surrogates_.size() != y_list.size()) {
         std::cerr << "WARNING: Length of surrogate list does not match length of y values\n";
+    }
 
     MatrixXd design_matrix(x.rows(), basis_.size());
-    for (Eigen::Index i = 0; i < x.rows(); ++i) design_matrix.row(i) = basis_.terms(x.row(i).transpose()).transpose();
+    for (Eigen::Index i = 0; i < x.rows(); ++i) {
+        design_matrix.row(i) = basis_.terms(x.row(i).transpose()).transpose();
+    }
 
-    for (size_t i = 0; i < surrogates_.size(); ++i) surrogates_[i].update_posterior(design_matrix, y_list[i]);
+    for (size_t i = 0; i < surrogates_.size(); ++i) {
+        surrogates_[i].update_posterior(design_matrix, y_list[i]);
+    }
     update_weighted_beta();
 }
 
@@ -147,7 +154,9 @@ void MasterSurrogate::set_context(const VectorXd& context_parameters) {
 
 void MasterSurrogate::update_weighted_beta() {
     weighted_beta_.setZero(basis_.size());
-    for (const auto& surrogate : surrogates_) weighted_beta_ += surrogate.weight * surrogate.beta_mu;
+    for (const auto& surrogate : surrogates_) {
+        weighted_beta_ += surrogate.weight * surrogate.beta_mu;
+    }
 }
 
 // sum_i w_i * (phi(x) . mu_i) == phi(x) . (sum_i w_i * mu_i): one evaluation of
@@ -157,7 +166,9 @@ double MasterSurrogate::polynomial(const double* x, double* grad) const {
     VectorXd z(dim);
     std::copy(x, x + n_free, z.data());
     z.tail(context_dim) = context_;
-    if (grad) Eigen::Map<VectorXd>(grad, n_free) = basis_.gradient(z, weighted_beta_).head(n_free);
+    if (grad) {
+        Eigen::Map<VectorXd>(grad, n_free) = basis_.gradient(z, weighted_beta_).head(n_free);
+    }
     return basis_.value(z, weighted_beta_);
 }
 
@@ -200,11 +211,14 @@ std::array<double, 3> acquisition_function(MasterSurrogate& master_surrogate, co
         double projected_grad = 0.0;
         for (int j = 0; j < 3; ++j) {
             const bool blocked = (x[j] <= bounds[j].first && grad[j] > 0) || (x[j] >= bounds[j].second && grad[j] < 0);
-            if (!blocked) projected_grad = std::max(projected_grad, std::abs(grad[j]));
+            if (!blocked) {
+                projected_grad = std::max(projected_grad, std::abs(grad[j]));
+            }
         }
-        if (projected_grad > 1e-5)
+        if (projected_grad > 1e-5) {
             std::cerr << "WARNING: acquisition optimisation failed (" << e.what()
                       << "), using best point found (projected gradient " << projected_grad << ")\n";
+        }
     }
 
     double k_p = x[0] + rng::normal(0, 0.01);

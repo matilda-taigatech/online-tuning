@@ -104,11 +104,15 @@ int main(int argc, char** argv) {
                 std::tie(log_ended, rotation_error) = log_turner.turn_log_one_frame(k_p, k_i, k_d);
 
                 if (current_error * rotation_error < 0) {
-                    if (has_crossed) num_crossings += 1;
+                    if (has_crossed) {
+                        num_crossings += 1;
+                    }
                     has_crossed = true;
                 }
 
-                if (has_crossed) integral += std::abs(rotation_error) * dt;
+                if (has_crossed) {
+                    integral += std::abs(rotation_error) * dt;
+                }
 
                 current_error = rotation_error;
             }
@@ -155,8 +159,9 @@ int main(int argc, char** argv) {
         std::ofstream losses("losses.csv");
         losses << "rotation_error,integral,crossings\n";
         losses.precision(17);
-        for (size_t i = 0; i < rotation_errors.size(); ++i)
+        for (size_t i = 0; i < rotation_errors.size(); ++i) {
             losses << rotation_errors[i] << "," << integrals[i] << "," << crossings[i] << "\n";
+        }
     }
 
     // -----------------------------------------------------------------------
@@ -179,8 +184,9 @@ int main(int argc, char** argv) {
             angles.push_back(rotation_error);
         }
 
-        for (size_t frame = 0; frame < angles.size(); ++frame)
+        for (size_t frame = 0; frame < angles.size(); ++frame) {
             s_curves << i << "," << frame << "," << angles[frame] << "\n";
+        }
 
         std::cout << "rotation error: " << angles.back() << "\n";
         std::cout << "parameter choice:  " << k_p << " " << k_i << " " << k_d << "\n";
