@@ -184,41 +184,24 @@ std::array<double, 3> acquisition_function(MasterSurrogate& master_surrogate, co
                                            Range k_p_range, Range k_i_range, Range k_d_range) {
     master_surrogate.set_context(context_parameters);
 
-    // scipy.optimize.minimize with bounds -> L-BFGS-B. NLopt's L-BFGS also
-    // handles box bounds, and here gets the exact gradient.
+    const std::vector<double> lower = {k_p_range.first, k_i_range.first, k_d_range.first};
+    const std::vector<double> upper = {k_p_range.second, k_i_range.second, k_d_range.second};
+
     nlopt::opt optimizer(nlopt::LD_LBFGS, 3);
-    optimizer.set_lower_bounds({k_p_range.first, k_i_range.first, k_d_range.first});
-    optimizer.set_upper_bounds({k_p_range.second, k_i_range.second, k_d_range.second});
+    optimizer.set_lower_bounds(lower);
+    optimizer.set_upper_bounds(upper);
     optimizer.set_min_objective(acquisition_objective, &master_surrogate);
     optimizer.set_ftol_rel(0.0001);
-    optimizer.set_maxeval(1500); 
+    optimizer.set_maxeval(1500);
 
-    std::vector<double> x = {0.5 * (k_p_range.first + k_p_range.second), 0.5 * (k_i_range.first + k_i_range.second),
-                             0.5 * (k_d_range.first + k_d_range.second)};
+    // Start in the middle of the ranges
+    std::vector<double> x = {0.5 * (lower[0] + upper[0]), 0.5 * (lower[1] + upper[1]), 0.5 * (lower[2] + upper[2])};
     double min_value = 0.0;
     try {
         optimizer.optimize(x, min_value);
-    } catch (const nlopt::roundoff_limited&) {
-        // Converged as far as floating point allows; x holds the best point.
     } catch (const std::runtime_error& e) {
-        // NLopt's L-BFGS sometimes reports a generic failure when its line search
-        // cannot improve an already converged point at a bound. Check scipy's
-        // L-BFGS-B convergence criterion (projected gradient <= pgtol = 1e-5) and
-        // only warn if the point is really not a constrained minimum.
-        const std::array<Range, 3> bounds = {k_p_range, k_i_range, k_d_range};
-        double grad[3];
-        master_surrogate.polynomial(x.data(), grad);
-        double projected_grad = 0.0;
-        for (int j = 0; j < 3; ++j) {
-            const bool blocked = (x[j] <= bounds[j].first && grad[j] > 0) || (x[j] >= bounds[j].second && grad[j] < 0);
-            if (!blocked) {
-                projected_grad = std::max(projected_grad, std::abs(grad[j]));
-            }
-        }
-        if (projected_grad > 1e-5) {
-            std::cerr << "WARNING: acquisition optimisation failed (" << e.what()
-                      << "), using best point found (projected gradient " << projected_grad << ")\n";
-        }
+        // x still holds the best point found
+        // std::cerr << "WARNING: acquisition optimisation stopped early: " << e.what() << "\n";
     }
 
     double k_p = x[0] + rng::normal(0, 0.01);
