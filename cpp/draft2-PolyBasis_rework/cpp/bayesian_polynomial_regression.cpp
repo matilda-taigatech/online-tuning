@@ -104,7 +104,7 @@ SurrogateModel::SurrogateModel(const VectorXd& beta_mu, const MatrixXd& beta_lam
 void SurrogateModel::update_posterior(const MatrixXd& design_matrix, const VectorXd& y) {
     const MatrixXd posterior_lamda = design_matrix.transpose() * design_matrix + beta_lamda;
     const VectorXd rhs = design_matrix.transpose() * y + beta_lamda * beta_mu;
-    // posterior_lamda is symmetric positive definite: solve instead of inverting.
+    
     beta_mu = posterior_lamda.ldlt().solve(rhs);
     beta_lamda = posterior_lamda;
 }
@@ -158,8 +158,6 @@ void MasterSurrogate::update_weighted_beta() {
     }
 }
 
-// sum_i w_i * (phi(x) . mu_i) == phi(x) . (sum_i w_i * mu_i): one evaluation of
-// the polynomial terms instead of one per surrogate.
 double MasterSurrogate::polynomial(const double* x, double* grad) const {
     const int n_free = dim - context_dim;
     VectorXd z(dim);
