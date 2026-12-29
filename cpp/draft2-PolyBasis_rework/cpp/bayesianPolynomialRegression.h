@@ -65,15 +65,17 @@ std::pair<Eigen::VectorXd, Eigen::MatrixXd> blr(const Eigen::MatrixXd& x, const 
                                                 Eigen::MatrixXd lamda, Eigen::VectorXd mu, int max_deg,
                                                 int batch_size = 0);
 
-// Posterior over the coefficients of one polynomial. MasterSurrogate evaluates it.
+// Posterior over the coefficients of one polynomial, and its weight in the
+// MasterSurrogate, which evaluates it.
 class SurrogateModel {
 public:
-    SurrogateModel(const Eigen::VectorXd& beta_mu, const Eigen::MatrixXd& beta_lamda, int deg);
+    SurrogateModel(const Eigen::VectorXd& beta_mu, const Eigen::MatrixXd& beta_lamda, double weight, int deg);
 
     void update_posterior(const Eigen::MatrixXd& x, const Eigen::VectorXd& y);
 
     Eigen::VectorXd beta_mu;
     Eigen::MatrixXd beta_lamda;
+    double weight;
     int deg;
 };
 
@@ -81,8 +83,6 @@ class MasterSurrogate {
 public:
     MasterSurrogate(int dim, int context_dim, int deg);
 
-    void set_surrogates(const std::vector<SurrogateModel>& surrogates);
-    void set_weights(const std::vector<double>& weights);
     void add_surrogate(const Eigen::VectorXd& beta_mu, const Eigen::MatrixXd& beta_lamda, double weight);
     void update_posteriors(const Eigen::MatrixXd& x, const std::vector<Eigen::VectorXd>& y_list);
     void set_context(const Eigen::VectorXd& context_parameters);
@@ -91,20 +91,16 @@ public:
     // If grad is not null it gets d/dx (dim - context_dim entries).
     double polynomial(const double* x, double* grad = nullptr) const;
 
-    const std::vector<SurrogateModel>& surrogates() const { return surrogates_; }
-    const std::vector<double>& weights() const { return weights_; }
-
     int dim;
     int context_dim;
     int deg;
 
 private:
-    // Rebuilds weighted_beta_ = sum_i weights[i] * surrogates[i].beta_mu.
-    // Called by every method that changes surrogates or weights.
+    // Rebuilds weighted_beta_ = sum_i surrogates_[i].weight * surrogates_[i].beta_mu.
+    // Called by every method that changes surrogates_.
     void update_weighted_beta();
 
     std::vector<SurrogateModel> surrogates_;
-    std::vector<double> weights_;
 
     PolyBasis basis_;
     Eigen::VectorXd context_;

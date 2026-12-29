@@ -132,8 +132,8 @@ std::pair<VectorXd, MatrixXd> blr(const MatrixXd& x, const VectorXd& y, MatrixXd
 // SurrogateModel
 // ---------------------------------------------------------------------------
 
-SurrogateModel::SurrogateModel(const VectorXd& beta_mu, const MatrixXd& beta_lamda, int deg)
-    : beta_mu(beta_mu), beta_lamda(beta_lamda), deg(deg) {}
+SurrogateModel::SurrogateModel(const VectorXd& beta_mu, const MatrixXd& beta_lamda, double weight, int deg)
+    : beta_mu(beta_mu), beta_lamda(beta_lamda), weight(weight), deg(deg) {}
 
 void SurrogateModel::update_posterior(const MatrixXd& x, const VectorXd& y) {
     std::tie(beta_mu, beta_lamda) = blr(x, y, beta_lamda, beta_mu, deg);
@@ -151,33 +151,18 @@ MasterSurrogate::MasterSurrogate(int dim, int context_dim, int deg)
       context_(VectorXd::Zero(context_dim)),
       weighted_beta_(VectorXd::Zero(basis_.size())) {}
 
-void MasterSurrogate::set_surrogates(const std::vector<SurrogateModel>& surrogates) {
-    surrogates_ = surrogates;
-    update_weighted_beta();
-}
-
-void MasterSurrogate::set_weights(const std::vector<double>& weights) {
-    weights_ = weights;
-    update_weighted_beta();
-}
-
 void MasterSurrogate::add_surrogate(const VectorXd& beta_mu, const MatrixXd& beta_lamda, double weight) {
-    if (surrogates_.size() != weights_.size())
-        std::cerr << "WARNING: Length of surrogate model list does not match length of weight list!\n";
     const int num_param = basis_.size();
     if (beta_mu.size() != num_param || beta_lamda.rows() != num_param || beta_lamda.cols() != num_param)
         throw std::invalid_argument("add_surrogate: prior size does not match number of polynomial terms");
 
-    surrogates_.emplace_back(beta_mu, beta_lamda, deg);
-    weights_.push_back(weight);
+    surrogates_.emplace_back(beta_mu, beta_lamda, weight, deg);
     update_weighted_beta();
 }
 
 void MasterSurrogate::update_posteriors(const MatrixXd& x, const std::vector<VectorXd>& y_list) {
-    if (surrogates_.size() != weights_.size())
-        std::cerr << "WARNING: Length of surrogate list does not match length of weights list\n";
-    if (weights_.size() != y_list.size())
-        std::cerr << "WARNING: Length of weight list does not match length of y values\n";
+    if (surrogates_.size() != y_list.size())
+        std::cerr << "WARNING: Length of surrogate list does not match length of y values\n";
 
     for (size_t i = 0; i < surrogates_.size(); ++i) surrogates_[i].update_posterior(x, y_list[i]);
     update_weighted_beta();
@@ -189,8 +174,7 @@ void MasterSurrogate::set_context(const VectorXd& context_parameters) {
 
 void MasterSurrogate::update_weighted_beta() {
     weighted_beta_.setZero(basis_.size());
-    const size_t n = std::min(surrogates_.size(), weights_.size());
-    for (size_t i = 0; i < n; ++i) weighted_beta_ += weights_[i] * surrogates_[i].beta_mu;
+    for (const auto& surrogate : surrogates_) weighted_beta_ += surrogate.weight * surrogate.beta_mu;
 }
 
 // sum_i w_i * (phi(x) . mu_i) == phi(x) . (sum_i w_i * mu_i): one evaluation of
