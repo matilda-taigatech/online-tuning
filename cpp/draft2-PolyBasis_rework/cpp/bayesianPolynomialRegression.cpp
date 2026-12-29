@@ -132,38 +132,11 @@ std::pair<VectorXd, MatrixXd> blr(const MatrixXd& x, const VectorXd& y, MatrixXd
 // SurrogateModel
 // ---------------------------------------------------------------------------
 
-SurrogateModel::SurrogateModel(const VectorXd& beta_mu, const MatrixXd& beta_lamda, int dim, int context_dim,
-                               int deg)
-    : beta_mu(beta_mu),
-      beta_lamda(beta_lamda),
-      dim(dim),
-      context_dim(context_dim),
-      deg(deg),
-      context(VectorXd::Zero(context_dim)),
-      basis_(dim, deg) {
-    num_param = basis_.size();
-    if (beta_mu.size() != num_param || beta_lamda.rows() != num_param || beta_lamda.cols() != num_param)
-        throw std::invalid_argument("SurrogateModel: prior size does not match number of polynomial terms");
-}
+SurrogateModel::SurrogateModel(const VectorXd& beta_mu, const MatrixXd& beta_lamda, int deg)
+    : beta_mu(beta_mu), beta_lamda(beta_lamda), deg(deg) {}
 
 void SurrogateModel::update_posterior(const MatrixXd& x, const VectorXd& y) {
     std::tie(beta_mu, beta_lamda) = blr(x, y, beta_lamda, beta_mu, deg);
-}
-
-void SurrogateModel::set_context(const VectorXd& context) { this->context = context; }
-
-double SurrogateModel::polynomial(const VectorXd& x) const {
-    assert(x.size() == dim - context_dim);
-    return polynomial(x.data());
-}
-
-double SurrogateModel::polynomial(const double* x, double* grad) const {
-    const int n_free = dim - context_dim;
-    VectorXd z(dim);
-    std::copy(x, x + n_free, z.data());
-    z.tail(context_dim) = context;
-    if (grad) Eigen::Map<VectorXd>(grad, n_free) = basis_.gradient(z, beta_mu).head(n_free);
-    return basis_.value(z, beta_mu);
 }
 
 // ---------------------------------------------------------------------------
@@ -191,8 +164,11 @@ void MasterSurrogate::set_weights(const std::vector<double>& weights) {
 void MasterSurrogate::add_surrogate(const VectorXd& beta_mu, const MatrixXd& beta_lamda, double weight) {
     if (surrogates_.size() != weights_.size())
         std::cerr << "WARNING: Length of surrogate model list does not match length of weight list!\n";
+    const int num_param = basis_.size();
+    if (beta_mu.size() != num_param || beta_lamda.rows() != num_param || beta_lamda.cols() != num_param)
+        throw std::invalid_argument("add_surrogate: prior size does not match number of polynomial terms");
 
-    surrogates_.emplace_back(beta_mu, beta_lamda, dim, context_dim, deg);
+    surrogates_.emplace_back(beta_mu, beta_lamda, deg);
     weights_.push_back(weight);
     update_weighted_beta();
 }
@@ -208,7 +184,6 @@ void MasterSurrogate::update_posteriors(const MatrixXd& x, const std::vector<Vec
 }
 
 void MasterSurrogate::set_context(const VectorXd& context_parameters) {
-    for (auto& surrogate : surrogates_) surrogate.set_context(context_parameters);
     context_ = context_parameters;
 }
 
@@ -216,11 +191,6 @@ void MasterSurrogate::update_weighted_beta() {
     weighted_beta_.setZero(basis_.size());
     const size_t n = std::min(surrogates_.size(), weights_.size());
     for (size_t i = 0; i < n; ++i) weighted_beta_ += weights_[i] * surrogates_[i].beta_mu;
-}
-
-double MasterSurrogate::polynomial(const VectorXd& x) const {
-    assert(x.size() == dim - context_dim);
-    return polynomial(x.data());
 }
 
 // sum_i w_i * (phi(x) . mu_i) == phi(x) . (sum_i w_i * mu_i): one evaluation of

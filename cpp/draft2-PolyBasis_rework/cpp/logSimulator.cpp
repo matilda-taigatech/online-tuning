@@ -9,17 +9,14 @@
 // ---------------------------------------------------------------------------
 
 Log::Log(Range diameter_range, Range length_range)
-    : maxAcc(800),
-      diameter(rng::uniform(diameter_range.first, diameter_range.second)),
+    : diameter(rng::uniform(diameter_range.first, diameter_range.second)),
       length(rng::uniform(length_range.first, length_range.second)),
       angle(0),
-      angularVelocity(0),
       traveledDistance(0) {}
 
 bool Log::turn(double logTurnerAngularVelocity, double dt, double conveyorSpeed) {
-    double angularAcceleration = std::clamp((logTurnerAngularVelocity - angularVelocity) / dt, -maxAcc, maxAcc);
-    angularVelocity += angularAcceleration * dt;
-    angle += angularVelocity * dt;
+    // No slip seen in data, so the log turns at the speed the rollers drive it
+    angle += logTurnerAngularVelocity * dt;
     traveledDistance += conveyorSpeed * dt;
 
     return traveledDistance >= length;
@@ -37,7 +34,6 @@ LogTurner::LogTurner(Range diameter_range, Range length_range, Range conveyor_sp
       maxSignal(100),
       maxSignalRate(280),
       maxAcc(K * maxSignalRate),
-      maxVel(K * maxSignal),
       dead_time_frames(dead_time_frames),
       per_frame_jitter_stddev(per_frame_jitter_stddev),
       diameter_range(diameter_range),

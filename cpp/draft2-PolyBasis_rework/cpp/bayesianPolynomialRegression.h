@@ -65,29 +65,16 @@ std::pair<Eigen::VectorXd, Eigen::MatrixXd> blr(const Eigen::MatrixXd& x, const 
                                                 Eigen::MatrixXd lamda, Eigen::VectorXd mu, int max_deg,
                                                 int batch_size = 0);
 
+// Posterior over the coefficients of one polynomial. MasterSurrogate evaluates it.
 class SurrogateModel {
 public:
-    SurrogateModel(const Eigen::VectorXd& beta_mu, const Eigen::MatrixXd& beta_lamda, int dim, int context_dim,
-                   int deg);
+    SurrogateModel(const Eigen::VectorXd& beta_mu, const Eigen::MatrixXd& beta_lamda, int deg);
 
     void update_posterior(const Eigen::MatrixXd& x, const Eigen::VectorXd& y);
-    void set_context(const Eigen::VectorXd& context);
-
-    // x holds the dim - context_dim free parameters; the context is appended.
-    double polynomial(const Eigen::VectorXd& x) const;
-    // Same, on a raw array. If grad is not null it gets d/dx (dim - context_dim entries).
-    double polynomial(const double* x, double* grad = nullptr) const;
 
     Eigen::VectorXd beta_mu;
     Eigen::MatrixXd beta_lamda;
-    int dim;
-    int context_dim;
     int deg;
-    int num_param;
-    Eigen::VectorXd context;
-
-private:
-    PolyBasis basis_;
 };
 
 class MasterSurrogate {
@@ -100,7 +87,8 @@ public:
     void update_posteriors(const Eigen::MatrixXd& x, const std::vector<Eigen::VectorXd>& y_list);
     void set_context(const Eigen::VectorXd& context_parameters);
 
-    double polynomial(const Eigen::VectorXd& x) const;
+    // x holds the dim - context_dim free parameters; the context is appended.
+    // If grad is not null it gets d/dx (dim - context_dim entries).
     double polynomial(const double* x, double* grad = nullptr) const;
 
     const std::vector<SurrogateModel>& surrogates() const { return surrogates_; }

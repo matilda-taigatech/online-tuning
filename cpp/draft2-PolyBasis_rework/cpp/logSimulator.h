@@ -15,12 +15,9 @@ public:
     bool turn(double logTurnerAngularVelocity, double dt, double conveyorSpeed);
     double getRotationError(double goalAngle) const;
 
-    double maxAcc;  // deg/s^2, no slip seen in data, so this should not bind
-
     double diameter;
     double length;
     double angle;
-    double angularVelocity;
     double traveledDistance;
 };
 
@@ -38,7 +35,6 @@ public:
     double maxSignal;    // controller output is clamped to +/-100
     double maxSignalRate;  // signal units/s, rate limit of the roller speed (3.5 units per frame)
     double maxAcc;       // deg*m/s^2, divided by log diameter -> deg/s^2 (~440 at d=0.34)
-    double maxVel;       // deg*m/s, divided by log diameter -> deg/s (~156 at d=0.34)
 
     // Number of frames between the controller computing a signal and the rollers acting on it
     // (~5-6 frames on the real machine, excluding camera latency)
